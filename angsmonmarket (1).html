@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ÄngsmonMarket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.7/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#0B0E14;
+    --panel:#12161F;
+    --panel-2:#171C27;
+    --border:#242A38;
+    --border-soft:#1C212D;
+    --text:#E7EAF1;
+    --text-muted:#8791A6;
+    --text-faint:#565F73;
+    --gold:#E8B339;
+    --long:#2FBF8F;
+    --long-dim:rgba(47,191,143,0.12);
+    --short:#E15554;
+    --short-dim:rgba(225,85,84,0.12);
+    --hold:#E8B339;
+    --hold-dim:rgba(232,179,57,0.12);
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'IBM Plex Sans',sans-serif;
+    --font-mono:'IBM Plex Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:14px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  .app{display:flex;flex-direction:column;height:100vh;}
+
+  /* ===== Top bar ===== */
+  .topbar{
+    display:flex;align-items:center;gap:16px;
+    padding:12px 20px;
+    border-bottom:1px solid var(--border);
+    background:var(--panel);
+    flex-shrink:0;
+  }
+  .logo{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:17px;
+    letter-spacing:-0.02em;
+    display:flex;align-items:center;gap:8px;
+  }
+  .logo .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);}
+  .topbar-spacer{flex:1;}
+  .chip{
+    display:flex;align-items:center;gap:6px;
+    padding:6px 12px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:20px;
+    font-size:12px;
+    color:var(--text-muted);
+    cursor:pointer;
+    user-select:none;
+    transition:border-color .15s;
+  }
+  .chip:hover{border-color:var(--text-faint);}
+  .chip b{color:var(--text);font-weight:600;}
+  .chip .caret{color:var(--text-faint);font-size:10px;margin-left:2px;}
+  .chip.live-on{border-color:var(--long);color:var(--long);}
+  .chip.live-on b{color:var(--long);}
+
+  .live-popover{
+    position:absolute;top:52px;right:20px;z-index:50;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:10px;
+    padding:16px;width:280px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4);
+  }
+  .live-popover.open{display:block;}
+  .live-popover h4{font-size:12px;margin-bottom:6px;}
+  .live-popover p{font-size:11.5px;color:var(--text-muted);margin-bottom:10px;line-height:1.5;}
+  .live-popover input{
+    width:100%;background:var(--panel);border:1px solid var(--border);border-radius:6px;
+    padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:12px;margin-bottom:8px;
+  }
+  .live-popover .row-btns{display:flex;gap:8px;}
+  .btn-small{
+    flex:1;padding:7px 0;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;text-align:center;
+  }
+  .btn-small.primary{background:var(--gold);color:#151109;border:none;}
+  .btn-small.ghost{background:transparent;color:var(--text-muted);border:1px solid var(--border);}
+  .live-popover a{color:var(--gold);font-size:11px;text-decoration:none;}
+  .live-status{font-size:10.5px;color:var(--text-faint);margin-top:8px;font-family:var(--font-mono);}
+  .live-tag{font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:6px;letter-spacing:.04em;}
+  .live-tag.on{color:var(--long);background:var(--long-dim);}
+  .live-tag.off{color:var(--text-faint);background:var(--panel);}
+
+  /* ===== Ticker tape (signature element) ===== */
+  .ticker-wrap{
+    background:var(--panel-2);
+    border-bottom:1px solid var(--border);
+    overflow:hidden;
+    white-space:nowrap;
+    flex-shrink:0;
+    position:relative;
+  }
+  .ticker-wrap::before, .ticker-wrap::after{
+    content:'';position:absolute;top:0;bottom:0;width:40px;z-index:2;pointer-events:none;
+  }
+  .ticker-wrap::before{left:0;background:linear-gradient(90deg,var(--panel-2),transparent);}
+  .ticker-wrap::after{right:0;background:linear-gradient(270deg,var(--panel-2),transparent);}
+  .ticker-track{
+    display:inline-flex;
+    animation:scroll-ticker 38s linear infinite;
+    padding:8px 0;
+  }
+  .ticker-wrap:hover .ticker-track{animation-play-state:paused;}
+  @keyframes scroll-ticker{
+    from{transform:translateX(0);}
+    to{transform:translateX(-50%);}
+  }
+  .ticker-item{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    padding:0 22px;
+    border-right:1px solid var(--border-soft);
+  }
+  .ticker-item .tk{color:var(--text);font-weight:600;}
+  .ticker-item .verdict{
+    font-weight:600;padding:1px 6px;border-radius:3px;font-size:10px;letter-spacing:.04em;
+  }
+  .v-long{color:var(--long);background:var(--long-dim);}
+  .v-hold{color:var(--hold);background:var(--hold-dim);}
+  .v-short{color:var(--short);background:var(--short-dim);}
+  .ticker-item .chg-up{color:var(--long);}
+  .ticker-item .chg-down{color:var(--short);}
+
+  /* ===== Layout ===== */
+  .body-row{display:flex;flex:1;min-height:0;}
+  .sidebar{
+    width:200px;flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--border);
+    padding:16px 10px;
+    display:flex;flex-direction:column;gap:2px;
+  }
+  .navitem{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 12px;
+    border-radius:8px;
+    color:var(--text-muted);
+    font-size:13px;font-weight:500;
+    cursor:pointer;
+    transition:background .12s, color .12s;
+  }
+  .navitem svg{width:15px;height:15px;flex-shrink:0;opacity:.85;}
+  .navitem:hover{background:var(--panel-2);color:var(--text);}
+  .navitem.active{background:var(--panel-2);color:var(--text);}
+  .navitem.active{box-shadow:inset 2px 0 0 var(--gold);}
+  .sidebar-foot{
+    margin-top:auto;
+    font-family:var(--font-mono);
+    font-size:10px;
+    color:var(--text-faint);
+    padding:10px 12px;
+  }
+
+  .main{flex:1;overflow-y:auto;padding:24px 28px 60px;}
+  .page{display:none;}
+  .page.active{display:block;animation:fadein .2s ease;}
+  @keyframes fadein{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  .page-title{
+    font-family:var(--font-display);
+    font-size:22px;font-weight:600;letter-spacing:-0.01em;
+    margin-bottom:4px;
+  }
+  .page-sub{color:var(--text-muted);font-size:13px;margin-bottom:22px;}
+
+  .grid{display:grid;gap:14px;}
+  .grid-2{grid-template-columns:1fr 1fr;}
+  .grid-3{grid-template-columns:repeat(3,1fr);}
+  @media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:16px 18px;
+  }
+  .card-h{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:12px;
+  }
+  .card-h h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);font-weight:600;}
+  .card-h a{font-size:11px;color:var(--text-faint);text-decoration:none;}
+
+  /* stat card */
+  .stat-row{display:flex;justify-content:space-between;align-items:baseline;}
+  .stat-name{font-size:13px;color:var(--text);}
+  .stat-val{font-family:var(--font-mono);font-size:13px;}
+
+  /* call card */
+  .call-card{
+    border:1px solid var(--border);
+    border-radius:10px;
+    background:var(--panel-2);
+    padding:14px 16px;
+    margin-bottom:10px;
+    cursor:pointer;
+    transition:border-color .15s;
+  }
+  .call-card:hover{border-color:var(--text-faint);}
+  .call-top{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .call-ticker{font-family:var(--font-mono);font-weight:600;font-size:14px;}
+  .call-name{color:var(--text-muted);font-size:12px;flex:1;}
+  .badge{
+    font-size:10px;font-weight:700;letter-spacing:.05em;
+    padding:3px 8px;border-radius:4px;
+  }
+  .badge.long{color:var(--long);background:var(--long-dim);}
+  .badge.hold{color:var(--hold);background:var(--hold-dim);}
+  .badge.short{color:var(--short);background:var(--short-dim);}
+  .call-meta{
+    display:flex;gap:18px;flex-wrap:wrap;
+    font-family:var(--font-mono);font-size:11px;color:var(--text-muted);
+  }
+  .call-meta b{color:var(--text);font-weight:500;}
+  .call-summary{
+    margin-top:10px;padding-top:10px;border-top:1px solid var(--border);
+    font-size:12.5px;color:var(--text-muted);line-height:1.6;
+    display:none;
+  }
+  .call-card.open .call-summary{display:block;}
+
+  /* filter chips (discover) */
+  .filter-group{margin-bottom:16px;}
+  .filter-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-faint);margin-bottom:8px;}
+  .filter-opts{display:flex;gap:8px;flex-wrap:wrap;}
+  .opt{
+    padding:6px 13px;border:1px solid var(--border);border-radius:6px;
+    font-size:12px;color:var(--text-muted);cursor:pointer;user-select:none;
+    transition:all .12s;
+  }
+  .opt:hover{border-color:var(--text-faint);color:var(--text);}
+  .opt.sel{border-color:var(--gold);color:var(--gold);background:rgba(232,179,57,0.08);}
+  .btn-primary{
+    margin-top:6px;
+    background:var(--gold);color:#151109;
+    border:none;padding:10px 20px;border-radius:7px;
+    font-family:var(--font-body);font-weight:600;font-size:13px;cursor:pointer;
+  }
+  .btn-primary:hover{filter:brightness(1.08);}
+
+  .factpack{font-family:var(--font-mono);font-size:12px;}
+  .fp-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border-soft);}
+  .fp-row:last-of-type{border-bottom:none;}
+  .fp-label{color:var(--text-muted);}
+  .fp-label i{color:var(--text-faint);font-style:normal;font-size:10px;}
+  .fp-val{color:var(--text);}
+  .fp-pos{color:var(--long);}
+  .fp-missing .fp-label,.fp-missing .fp-val{color:var(--text-faint);}
+  .fp-source{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:10px;color:var(--text-faint);}
+
+  .empty-state{
+    border:1px dashed var(--border);border-radius:10px;
+    padding:34px 20px;text-align:center;color:var(--text-faint);font-size:12.5px;
+  }
+
+  /* search */
+  .search-box{
+    display:flex;align-items:center;gap:10px;
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:10px;padding:12px 16px;margin-bottom:18px;
+  }
+  .search-box input{
+    flex:1;background:transparent;border:none;outline:none;
+    color:var(--text);font-family:var(--font-body);font-size:14px;
+  }
+  .search-box input::placeholder{color:var(--text-faint);}
+  .suggest-list{display:flex;flex-direction:column;gap:8px;}
+  .suggest-item{
+    font-family:var(--font-mono);font-size:12px;color:var(--text-muted);
+    padding:9px 12px;border:1px solid var(--border-soft);border-radius:7px;cursor:pointer;
+  }
+  .suggest-item:hover{border-color:var(--text-faint);color:var(--text);}
+
+  /* table */
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{
+    text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--text-faint);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border);
+  }
+  td{padding:11px 10px;border-bottom:1px solid var(--border-soft);font-family:var(--font-mono);}
+  td.name-cell{font-family:var(--font-body);}
+  tr:last-child td{border-bottom:none;}
+  .pl-pos{color:var(--long);}
+  .pl-neg{color:var(--short);}
+
+  /* alerts */
+  .alert-item{
+    display:flex;gap:12px;align-items:flex-start;
+    padding:12px 4px;border-bottom:1px solid var(--border-soft);
+  }
+  .alert-dot{width:7px;height:7px;border-radius:50%;margin-top:5px;flex-shrink:0;}
+  .alert-item .a-title{font-size:13px;}
+  .alert-item .a-time{font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint);margin-top:2px;}
+
+  /* profile */
+  .profile-row{margin-bottom:22px;}
+  .profile-row label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-faint);margin-bottom:10px;}
+
+  /* analysis result */
+  .analysis-card{margin-top:18px;}
+  .analysis-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+  .analysis-ticker{font-family:var(--font-mono);font-size:20px;font-weight:600;}
+  .analysis-meta-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;
+    margin:14px 0;font-family:var(--font-mono);font-size:11.5px;
+  }
+  .analysis-meta-grid .k{color:var(--text-faint);font-size:10px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;}
+  .analysis-meta-grid .v{color:var(--text);}
+  .analysis-section{margin-top:16px;}
+  .analysis-section h5{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:6px;}
+  .analysis-section p{font-size:13px;line-height:1.6;color:var(--text);}
+  .caveat-box{
+    margin-top:16px;padding:10px 14px;border:1px dashed var(--border);border-radius:8px;
+    font-size:11.5px;color:var(--text-faint);
+  }
+  .loading-dots{color:var(--text-faint);font-family:var(--font-mono);font-size:12px;}
+  .error-box{
+    margin-top:14px;padding:12px 14px;border:1px solid var(--short);border-radius:8px;
+    background:var(--short-dim);color:var(--short);font-size:12.5px;
+  }
+
+  /* autocomplete */
+  .autocomplete-list{
+    position:absolute;top:52px;left:16px;right:16px;z-index:40;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:8px;
+    max-height:260px;overflow-y:auto;display:none;
+  }
+  .autocomplete-list.open{display:block;}
+  .autocomplete-item{
+    padding:9px 14px;font-size:12.5px;cursor:pointer;
+    display:flex;justify-content:space-between;gap:10px;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .autocomplete-item:last-child{border-bottom:none;}
+  .autocomplete-item:hover{background:var(--panel);}
+  .autocomplete-item .sym{font-family:var(--font-mono);font-weight:600;}
+  .autocomplete-item .nm{color:var(--text-muted);flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .autocomplete-item .ex{color:var(--text-faint);font-size:10.5px;}
+
+  /* stock view */
+  .stock-header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:20px 0 4px;}
+  .stock-header .sym{font-family:var(--font-display);font-size:24px;font-weight:600;}
+  .stock-header .nm{color:var(--text-muted);font-size:13px;}
+  .stock-price-row{display:flex;align-items:baseline;gap:10px;margin-bottom:18px;}
+  .stock-price{font-family:var(--font-mono);font-size:26px;font-weight:600;}
+  .stock-change{font-family:var(--font-mono);font-size:14px;}
+
+  .stats-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;
+    margin-bottom:18px;
+  }
+  .stat-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
+  .stat-box .k{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);margin-bottom:4px;}
+  .stat-box .v{font-family:var(--font-mono);font-size:13px;color:var(--text);}
+
+  .range-btns{display:flex;gap:6px;margin-bottom:10px;}
+  .range-btn{
+    padding:5px 12px;border:1px solid var(--border);border-radius:6px;
+    font-family:var(--font-mono);font-size:11px;color:var(--text-muted);cursor:pointer;
+  }
+  .range-btn:hover{border-color:var(--text-faint);color:var(--text);}
+  .range-btn.sel{border-color:var(--gold);color:var(--gold);background:rgba(232,179,57,0.08);}
+
+  .chart-container{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:12px;margin-bottom:18px;
+  }
+  #chartEl{width:100%;height:360px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="logo"><span class="dot"></span>ÄngsmonMarket</div>
+    <div class="topbar-spacer"></div>
+    <div class="chip">Marknad: <b>Sverige + USA</b><span class="caret">▾</span></div>
+    <div class="chip">Risk: <b>Aggressive</b><span class="caret">▾</span></div>
+    <div class="chip" id="liveChip">🔴 Live-data: <b>Av</b></div>
+    <div class="chip" id="aiChip">🔴 AI-analys: <b>Av</b></div>
+  </div>
+
+  <div class="live-popover" id="livePopover">
+    <h4>Koppla in live-kurser (USA + Sverige)</h4>
+    <p>USA-kurser kräver en gratis API-nyckel från Finnhub. Svenska kurser (.ST) hämtas automatiskt utan nyckel. Nyckeln sparas lokalt av <b>server.py</b> (i filen config.json bredvid den) så du slipper klistra in den igen nästa gång.</p>
+    <input type="text" id="apiKeyInput" placeholder="Klistra in Finnhub API-nyckel">
+    <div class="row-btns">
+      <div class="btn-small primary" id="saveKeyBtn">Anslut</div>
+      <div class="btn-small ghost" id="cancelKeyBtn">Avbryt</div>
+    </div>
+    <div class="live-status">
+      Ingen nyckel? <a href="https://finnhub.io/register" target="_blank">Skapa en gratis på finnhub.io →</a><br>
+      Svensk data (.ST) kräver ingen nyckel — funkar direkt.<br>
+      Kräver att du kör <b>server.py</b> lokalt (se instruktioner från Claude).
+    </div>
+  </div>
+
+  <div class="live-popover" id="aiPopover">
+    <h4>Koppla in AI-analys</h4>
+    <p>Kräver en API-nyckel från console.anthropic.com (separat från Finnhub-nyckeln). Kostar bråkdelar av en cent per analys. Fungerar just nu bara för amerikanska bolag (SEC-data).</p>
+    <input type="text" id="aiKeyInput" placeholder="Klistra in Anthropic API-nyckel (sk-ant-...)">
+    <div class="row-btns">
+      <div class="btn-small primary" id="saveAiKeyBtn">Anslut</div>
+      <div class="btn-small ghost" id="cancelAiKeyBtn">Avbryt</div>
+    </div>
+    <div class="live-status">Nyckeln sparas lokalt i config.json, precis som Finnhub-nyckeln.</div>
+  </div>
+
+  <div class="ticker-wrap">
+    <div class="ticker-track" id="tickerTrack"></div>
+  </div>
+
+  <div class="body-row">
+    <div class="sidebar" id="sidebar"></div>
+    <div class="main">
+
+      <!-- HOME -->
+      <div class="page active" data-page="home">
+        <div class="page-title">Home</div>
+        <div class="page-sub">Översikt över marknader, dina calls och din bevakning.</div>
+
+        <div class="grid grid-2" style="margin-bottom:14px;">
+          <div class="card">
+            <div class="card-h"><h3>Market Overview — Sverige</h3></div>
+            <div class="stat-row"><span class="stat-name">OMXS30</span><span class="stat-val">2 412,80&nbsp;<span style="color:var(--long)">+0,8%</span></span></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Market Overview — USA</h3></div>
+            <div class="stat-row"><span class="stat-name">S&amp;P 500</span><span class="stat-val">5 611,40&nbsp;<span style="color:var(--short)">-0,3%</span></span></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-h"><h3>Top AI Calls</h3><a>Visa alla →</a></div>
+          <div id="homeCalls"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-h"><h3>Fact Layer — Live Test (AAPL)</h3><span style="font-size:10px;color:var(--text-faint);font-family:var(--font-mono)">KÄLLA: SEC EDGAR</span></div>
+          <div class="factpack">
+            <div class="fp-row">
+              <span class="fp-label">Revenue (FY2024, 10-K)</span>
+              <span class="fp-val">$391 035 000 000</span>
+            </div>
+            <div class="fp-row">
+              <span class="fp-label">Revenue (FY2023, 10-K)</span>
+              <span class="fp-val">$383 285 000 000</span>
+            </div>
+            <div class="fp-row">
+              <span class="fp-label">Revenue growth YoY <i>(beräknat i kod, ej av LLM)</i></span>
+              <span class="fp-val fp-pos">+2.02%</span>
+            </div>
+            <div class="fp-row fp-missing">
+              <span class="fp-label">Gross margin / FCF / Debt-to-EBITDA</span>
+              <span class="fp-val">data saknas — ej inkopplat än</span>
+            </div>
+            <div class="fp-source">Accession 0000320193-24-000123 · Form 10-K · Filed 2024-11-01 · hämtat via data.sec.gov/api/xbrl</div>
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-h"><h3>Watchlist</h3></div>
+            <div class="empty-state">Inga bevakade aktier ännu — lägg till en via Search.</div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Portfolio</h3></div>
+            <div class="empty-state">Ingen portfölj registrerad ännu.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI CALLS -->
+      <div class="page" data-page="calls">
+        <div class="page-title">AI Calls</div>
+        <div class="page-sub">Aktiva och historiska rekommendationer, tidsstämplade och spårbara.</div>
+        <div class="filter-opts" style="margin-bottom:16px;">
+          <div class="opt sel">Alla</div><div class="opt">Long</div><div class="opt">Hold</div><div class="opt">Short</div>
+          <div class="opt">Aktiva</div><div class="opt">Stängda</div>
+        </div>
+        <div id="allCalls"></div>
+      </div>
+
+      <!-- DISCOVER -->
+      <div class="page" data-page="discover">
+        <div class="page-title">Discover</div>
+        <div class="page-sub">Beskriv vad du letar efter. Systemet smalnar av billigt bland en kurerad lista på ~30 amerikanska bolag, och kör sedan en riktig AI-analys (LONG/HOLD/SHORT) på de 3 mest intressanta kandidaterna. Kräver AI-analys-nyckeln med kredit.</div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="filter-group">
+            <div class="filter-label">Vad letar du efter?</div>
+            <textarea id="discoverCriteria" placeholder="T.ex. 'lönsamt bolag med stark tillväxt och rimlig värdering' eller 'aggressiv small cap med momentum'" style="width:100%;min-height:60px;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;color:var(--text);font-family:var(--font-body);font-size:13px;resize:vertical;"></textarea>
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">Market Cap (förfilter, billigt)</div>
+            <div class="filter-opts" id="fltCap"><div class="opt">Large</div><div class="opt">Mid</div><div class="opt sel">Small</div><div class="opt">Alla</div></div>
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">Risk (baserat på beta)</div>
+            <div class="filter-opts" id="fltRisk"><div class="opt">Low</div><div class="opt">Medium</div><div class="opt">High</div><div class="opt sel">Alla</div></div>
+          </div>
+          <button class="btn-primary" id="discoverBtn">Hitta möjligheter</button>
+        </div>
+        <div id="discoverResults"><div class="empty-state">Ingen sökning körd ännu — resultat visas här.</div></div>
+      </div>
+
+      <!-- SEARCH -->
+      <div class="page" data-page="search">
+        <div class="page-title">Search</div>
+        <div class="page-sub">Sök på valfritt bolag för pris, nyckeltal och graf. Fungerar för både amerikanska och svenska aktier.</div>
+
+        <div class="search-box" style="position:relative;">
+          <span style="color:var(--text-faint)">⌕</span>
+          <input type="text" id="searchInput" autocomplete="off" placeholder="Sök bolag eller ticker, t.ex. Apple, AAPL, Evolution, EVO.ST…">
+          <div class="btn-small primary" id="lookupBtn" style="flex:none;padding:8px 16px;">Visa</div>
+          <div class="autocomplete-list" id="autocompleteList"></div>
+        </div>
+
+        <div id="stockView"></div>
+
+        <div class="filter-label" style="margin-bottom:10px;margin-top:22px;">Naturligt språk (kommer senare)</div>
+        <div class="suggest-list">
+          <div class="suggest-item">Hitta svenska small caps inom försvar som växer snabbare än branschen</div>
+          <div class="suggest-item">Hitta amerikanska bolag med förbättrat free cash flow och låg hype</div>
+        </div>
+      </div>
+
+      <!-- WATCHLIST -->
+      <div class="page" data-page="watchlist">
+        <div class="page-title">Watchlist</div>
+        <div class="page-sub">Aktier du bevakar utan att äga.</div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;gap:10px;align-items:flex-end;">
+            <div style="position:relative;">
+              <div class="filter-label">Ticker</div>
+              <input type="text" id="wlTicker" autocomplete="off" placeholder="NVDA / EVO.ST" style="background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:12px;width:160px;">
+              <div class="autocomplete-list" id="wlAutocompleteList" style="top:52px;left:0;right:auto;width:220px;"></div>
+            </div>
+            <div class="btn-small primary" id="wlAddBtn" style="flex:none;padding:6px 14px;font-size:11.5px;">Bevaka</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <table>
+            <thead><tr><th>Ticker</th><th>Kurs</th><th>Förändring</th><th></th></tr></thead>
+            <tbody id="wlBody"><tr><td colspan="4" style="color:var(--text-faint);">Laddar…</td></tr></tbody>
+          </table>
+          <div class="live-status" id="wlStatus" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- PORTFOLIO -->
+      <div class="page" data-page="portfolio">
+        <div class="page-title">Portfolio</div>
+        <div class="page-sub">Dina innehav, med live-värde och orealiserad P/L.</div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-h"><h3>Lägg till innehav</h3></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+            <div style="position:relative;">
+              <div class="filter-label">Ticker</div>
+              <input type="text" id="pfTicker" autocomplete="off" placeholder="NVDA / EVO.ST" style="background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:12px;width:140px;">
+              <div class="autocomplete-list" id="pfAutocompleteList" style="top:52px;left:0;right:auto;width:220px;"></div>
+            </div>
+            <div>
+              <div class="filter-label">Antal</div>
+              <input type="number" id="pfQty" placeholder="10" style="background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:12px;width:90px;">
+            </div>
+            <div>
+              <div class="filter-label" id="pfPriceLabel">Inköpskurs (per aktie)</div>
+              <input type="number" id="pfPrice" placeholder="118.40" style="background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:12px;width:110px;">
+            </div>
+            <div class="btn-small primary" id="pfAddBtn" style="flex:none;padding:6px 14px;font-size:11.5px;">Lägg till</div>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:10px;">
+            <div class="opt sel" id="pfModePerShare" style="font-size:11px;padding:4px 10px;">Pris per aktie</div>
+            <div class="opt" id="pfModeTotal" style="font-size:11px;padding:4px 10px;">Totalt belopp (flera köp)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <table id="pfTable">
+            <thead><tr><th>Ticker</th><th>Antal</th><th>Snittkurs</th><th>Kurs nu</th><th>Värde</th><th>P/L</th><th></th></tr></thead>
+            <tbody id="pfBody"><tr><td colspan="7" style="color:var(--text-faint);">Laddar…</td></tr></tbody>
+          </table>
+          <div class="live-status" id="pfStatus" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="page" data-page="alerts">
+        <div class="page-title">Alerts</div>
+        <div class="page-sub">Händelser kopplade till dina calls, watchlist och portfölj.</div>
+        <div class="card">
+          <div class="alert-item">
+            <div class="alert-dot" style="background:var(--gold)"></div>
+            <div><div class="a-title">Thesis Change — XYZ: LONG → HOLD</div><div class="a-time">24 AUG 2026 · 09:12</div></div>
+          </div>
+          <div class="alert-item">
+            <div class="alert-dot" style="background:var(--long)"></div>
+            <div><div class="a-title">New AI Call — LONG ACME</div><div class="a-time">23 AUG 2026 · 16:45</div></div>
+          </div>
+          <div class="alert-item">
+            <div class="alert-dot" style="background:var(--short)"></div>
+            <div><div class="a-title">Stop-loss event — DELTA hit $21.80</div><div class="a-time">22 AUG 2026 · 14:03</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="page" data-page="profile">
+        <div class="page-title">Profile</div>
+        <div class="page-sub">Din riskprofil och marknadsval styr discovery och AI Calls.</div>
+        <div class="card">
+          <div class="profile-row">
+            <label>Marknader</label>
+            <div class="filter-opts"><div class="opt">Sverige</div><div class="opt">USA</div><div class="opt sel">Sverige + USA</div></div>
+          </div>
+          <div class="profile-row">
+            <label>Risknivå</label>
+            <div class="filter-opts"><div class="opt">Low</div><div class="opt">Medium</div><div class="opt">High</div><div class="opt sel">Aggressive</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const NAV = [
+  {id:'home', label:'Home', icon:'<path d="M2 8l6-5 6 5M4 7v6h8V7" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/>'},
+  {id:'calls', label:'AI Calls', icon:'<path d="M2 12l3-4 3 2 3-6 3 5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'},
+  {id:'discover', label:'Discover', icon:'<circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M13 13l-2.5-2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'},
+  {id:'search', label:'Search', icon:'<circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M13 13l-2.5-2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'},
+  {id:'watchlist', label:'Watchlist', icon:'<path d="M1 7.5S3.8 3 7.5 3 14 7.5 14 7.5 11.2 12 7.5 12 1 7.5 1 7.5z" stroke="currentColor" stroke-width="1.3" fill="none"/><circle cx="7.5" cy="7.5" r="1.6" stroke="currentColor" stroke-width="1.3" fill="none"/>'},
+  {id:'portfolio', label:'Portfolio', icon:'<rect x="1.5" y="4.5" width="12" height="8" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M4.5 4.5V3a1.5 1.5 0 011.5-1.5h3A1.5 1.5 0 0110.5 3v1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>'},
+  {id:'alerts', label:'Alerts', icon:'<path d="M7.5 1.5c-2 0-3.3 1.6-3.3 3.6v2.4L3 10h9l-1.2-2.5V5.1c0-2-1.3-3.6-3.3-3.6z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/><path d="M6.2 10.8a1.3 1.3 0 002.6 0" stroke="currentColor" stroke-width="1.3" fill="none"/>'},
+  {id:'profile', label:'Profile', icon:'<circle cx="7.5" cy="5" r="2.6" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M2.5 13c.7-2.6 2.7-4 5-4s4.3 1.4 5 4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>'},
+];
+
+// OBS: tickers här är RIKTIGA börsnoterade bolag (så att live-pris går att hämta),
+// men verdict/summary är fortfarande exempeltext - INTE en riktig AI-analys ännu.
+const CALLS = [
+  {ticker:'PLTR', name:'Palantir Technologies (exempel)', verdict:'long', horizon:'3–6 mån', stop:'34.20', catalyst:'Q3 earnings',
+   summary:'EXEMPELTEXT — ej en riktig analys. Illustrerar hur ett LONG-case struktureras: förbättrad lönsamhet, värdering under historiska nivåer, risk kring skuldsättning.'},
+  {ticker:'SOFI', name:'SoFi Technologies (exempel)', verdict:'hold', horizon:'6–12 mån', stop:'11.50', catalyst:'Kapitalmarknadsdag',
+   summary:'EXEMPELTEXT — ej en riktig analys. Illustrerar ett HOLD-case: fundamentalt stabilt men värderingen har sprungit ifrån tillväxten.'},
+  {ticker:'RKLB', name:'Rocket Lab (exempel)', verdict:'short', horizon:'1–3 mån', stop:'21.80', catalyst:'Nästa uppskjutning',
+   summary:'EXEMPELTEXT — ej en riktig analys. Illustrerar ett SHORT-case: försämrade marginaler samtidigt som marknaden prisar in ett optimistiskt scenario.'},
+  {ticker:'EVO.ST', name:'Evolution AB (exempel)', verdict:'hold', horizon:'6–12 mån', stop:'610.00', catalyst:'Q3-rapport',
+   summary:'EXEMPELTEXT — ej en riktig analys. Svenskt exempel för att visa att SE och USA kan blandas i samma flöde.'},
+];
+
+function renderIcon(item){
+  return `<svg viewBox="0 0 15 15" fill="none">${item.icon}</svg>`;
+}
+
+function buildSidebar(){
+  const el = document.getElementById('sidebar');
+  el.innerHTML = NAV.map((n,i)=>
+    `<div class="navitem ${i===0?'active':''}" data-nav="${n.id}">${renderIcon(n)}<span>${n.label}</span></div>`
+  ).join('') + `<div class="sidebar-foot">ÄNGSMONMARKET<br>v0.1 — BASE</div>`;
+
+  el.querySelectorAll('.navitem').forEach(item=>{
+    item.addEventListener('click', ()=>{
+      el.querySelectorAll('.navitem').forEach(x=>x.classList.remove('active'));
+      item.classList.add('active');
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.querySelector(`.page[data-page="${item.dataset.nav}"]`).classList.add('active');
+    });
+  });
+}
+
+function callCardHTML(c){
+  return `<div class="call-card" data-call="${c.ticker}">
+    <div class="call-top">
+      <span class="call-ticker">${c.ticker}</span>
+      <span class="call-name">${c.name}</span>
+      <span class="badge ${c.verdict}">${c.verdict.toUpperCase()}</span>
+    </div>
+    <div class="call-meta">
+      <span>HORISONT&nbsp;<b>${c.horizon}</b></span>
+      <span>STOP-LOSS&nbsp;<b>$${c.stop}</b></span>
+      <span>KATALYSATOR&nbsp;<b>${c.catalyst}</b></span>
+      <span data-live-price="${c.ticker}">PRIS&nbsp;<b>—</b></span>
+    </div>
+    <div class="call-summary">${c.summary}</div>
+  </div>`;
+}
+
+// ===== Live data (Finnhub via lokal proxy-server) =====
+let liveTimer = null;
+
+async function fetchQuote(symbol){
+  try{
+    const res = await fetchWithTimeout(`/api/quote?symbol=${encodeURIComponent(symbol)}`);
+    const d = await res.json();
+    if(d.error){
+      console.error('Fel från lokal server/Finnhub:', d.error);
+      return { error: d.error };
+    }
+    if(d.c === undefined || (d.c === 0 && d.pc === 0)){
+      return { error: 'ingen data för symbolen' };
+    }
+    return { price: d.c, change: d.d, changePct: d.dp };
+  }catch(e){
+    console.error('Anrop till lokal server misslyckades:', e);
+    return { error: (e && e.message) ? e.message : 'lokala servern svarar inte' };
+  }
+}
+
+function fmtPrice(q){
+  if(!q) return '<span style="color:var(--text-faint)">ingen data</span>';
+  if(q.error) return `<span style="color:var(--short)">fel: ${q.error}</span>`;
+  const cls = q.changePct >= 0 ? 'chg-up' : 'chg-down';
+  const sign = q.changePct >= 0 ? '+' : '';
+  return `$${q.price.toFixed(2)} <span class="${cls}">${sign}${q.changePct.toFixed(1)}%</span>`;
+}
+
+async function refreshLiveData(){
+  document.getElementById('liveStatus') && (document.getElementById('liveStatus').textContent = 'Uppdaterar…');
+
+  // AI Calls tickers -> call cards + ticker tape
+  const quotes = {};
+  for(const c of CALLS){
+    quotes[c.ticker] = await fetchQuote(c.ticker);
+  }
+  document.querySelectorAll('[data-live-price]').forEach(el=>{
+    const t = el.dataset.livePrice;
+    el.innerHTML = `PRIS&nbsp;<b>${fmtPrice(quotes[t])}</b>`;
+  });
+  rebuildTickerWithLiveData(quotes);
+
+  refreshPortfolio();
+  refreshWatchlist();
+}
+
+function rebuildTickerWithLiveData(quotes){
+  const fmt = c => {
+    const q = quotes[c.ticker];
+    const ok = q && !q.error;
+    const chg = ok ? q.changePct : 0;
+    const cls = chg >= 0 ? 'chg-up' : 'chg-down';
+    const sign = chg >= 0 ? '+' : '';
+    const priceTxt = ok ? `$${q.price.toFixed(2)}` : (q && q.error ? 'fel' : 'n/a');
+    return `<div class="ticker-item">
+      <span class="tk">${c.ticker}</span>
+      <span class="verdict v-${c.verdict}">${c.verdict.toUpperCase()}</span>
+      <span>${priceTxt}</span>
+      <span class="${cls}">${sign}${chg.toFixed(1)}%</span>
+    </div>`;
+  };
+  const items = CALLS.map(fmt).join('');
+  document.getElementById('tickerTrack').innerHTML = items + items;
+}
+
+// ===== Portfolio (sparas lokalt av server.py i portfolio.json) =====
+let portfolioPositions = [];
+
+async function loadPortfolio(){
+  try{
+    const res = await fetch('/api/portfolio');
+    const d = await res.json();
+    portfolioPositions = d.positions || [];
+    renderPortfolioTable();
+    refreshPortfolio();
+  }catch(e){
+    document.getElementById('pfBody').innerHTML = `<tr><td colspan="7" style="color:var(--short);">Kunde inte nå lokala servern.</td></tr>`;
+  }
+}
+
+function renderPortfolioTable(){
+  const body = document.getElementById('pfBody');
+  if(!body) return;
+  if(!portfolioPositions.length){
+    body.innerHTML = `<tr><td colspan="7" style="color:var(--text-faint);">Inga innehav registrerade ännu.</td></tr>`;
+    return;
+  }
+  body.innerHTML = portfolioPositions.map(p => `
+    <tr data-pf-id="${p.id}">
+      <td class="name-cell">${p.ticker}</td>
+      <td>${p.quantity}</td>
+      <td>${p.avgPrice.toFixed(2)}</td>
+      <td class="pf-live-price">—</td>
+      <td class="pf-value">—</td>
+      <td class="pf-pl">—</td>
+      <td><span class="pf-remove" data-id="${p.id}" style="color:var(--text-faint);cursor:pointer;font-size:11px;">Ta bort</span></td>
+    </tr>
+  `).join('');
+
+  body.querySelectorAll('.pf-remove').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      await fetch('/api/portfolio/remove', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ id: Number(el.dataset.id) })
+      });
+      loadPortfolio();
+    });
+  });
+}
+
+async function refreshPortfolio(){
+  if(!portfolioPositions.length) return;
+  let totalValue = 0, totalCost = 0;
+  for(const p of portfolioPositions){
+    const q = await fetchQuote(p.ticker);
+    const row = document.querySelector(`tr[data-pf-id="${p.id}"]`);
+    if(!row) continue;
+    const priceCell = row.querySelector('.pf-live-price');
+    const valueCell = row.querySelector('.pf-value');
+    const plCell = row.querySelector('.pf-pl');
+    const currency = p.ticker.endsWith('.ST') ? ' kr' : '';
+
+    if(q && !q.error){
+      const value = q.price * p.quantity;
+      const cost = p.avgPrice * p.quantity;
+      const plPct = ((q.price - p.avgPrice) / p.avgPrice) * 100;
+      totalValue += value; totalCost += cost;
+      priceCell.textContent = `${q.price.toFixed(2)}${currency}`;
+      valueCell.textContent = `${value.toFixed(2)}${currency}`;
+      plCell.innerHTML = `<span class="${plPct>=0?'pl-pos':'pl-neg'}">${plPct>=0?'+':''}${plPct.toFixed(1)}%</span>`;
+    }else{
+      priceCell.innerHTML = `<span style="color:var(--short)">${q && q.error ? q.error : 'ingen data'}</span>`;
+      valueCell.textContent = '—';
+      plCell.textContent = '—';
+    }
+  }
+  const statusEl = document.getElementById('pfStatus');
+  if(statusEl){
+    const now = new Date().toLocaleTimeString('sv-SE');
+    statusEl.textContent = totalCost ? `Totalt värde: ${totalValue.toFixed(2)} · Uppdaterad ${now}` : `Uppdaterad ${now}`;
+  }
+}
+
+// ===== Discover (screening mot kurerat universum) =====
+function setupDiscoverUI(){
+  document.getElementById('discoverBtn').addEventListener('click', runScreen);
+}
+
+function selectedOpt(containerId){
+  const el = document.querySelector(`#${containerId} .opt.sel`);
+  const map = {'Large':'large','Mid':'mid','Small':'small','Alla':'all','Low':'low','Medium':'medium','High':'high'};
+  return map[el ? el.textContent.trim() : 'Alla'] || 'all';
+}
+
+async function runScreen(){
+  const cap = selectedOpt('fltCap');
+  const risk = selectedOpt('fltRisk');
+  const criteria = document.getElementById('discoverCriteria').value.trim();
+  const resultsEl = document.getElementById('discoverResults');
+  resultsEl.innerHTML = `<div class="loading-dots">Screenar kandidater och kör 5-agents AI-debatt på de mest intressanta — kan ta 3-5 minuter för 3 bolag…</div>`;
+
+  try{
+    const res = await fetchWithTimeout('/api/discover', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ cap, risk, criteria })
+    }, 90000);
+    const d = await res.json();
+
+    if(d.error){
+      resultsEl.innerHTML = `<div class="error-box">${d.error}</div>`;
+      return;
+    }
+    if(!d.results || !d.results.length){
+      resultsEl.innerHTML = `<div class="empty-state">${d.note || 'Inga träffar med de här filtren.'}</div>`;
+      return;
+    }
+
+    resultsEl.innerHTML = d.results.map(r => {
+      if(r.error) return `<div class="error-box">${r.ticker}: ${r.error}</div>`;
+      return renderAnalysisCard(r.ticker, r.facts, r.quote, r.analysis);
+    }).join('');
+  }catch(e){
+    resultsEl.innerHTML = `<div class="error-box">Sökningen misslyckades: ${e.message}</div>`;
+  }
+}
+
+function renderAnalysisCard(ticker, f, q, a){
+  const priceTxt = (q && !q.error) ? `$${q.c.toFixed(2)} (${q.dp>=0?'+':''}${q.dp.toFixed(1)}%)` : 'ingen livekurs';
+  return `
+    <div class="card analysis-card" style="margin-bottom:16px;">
+      <div class="analysis-head">
+        <span class="analysis-ticker">${ticker}</span>
+        <span style="color:var(--text-muted);font-size:12px;flex:1;">${f.entity_name || ''}</span>
+        <span class="badge ${badgeClass(a.verdict)}">${(a.verdict||'?').toUpperCase()}</span>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">Live: ${priceTxt} &nbsp;·&nbsp; Confidence: ${a.confidence || '—'}</div>
+      <div class="analysis-section"><h5>Kortfattat</h5><p>${a.summary || ''}</p></div>
+      <div class="analysis-meta-grid">
+        <div><div class="k">Tidsram</div><div class="v">${a.time_horizon || '—'}</div></div>
+        <div><div class="k">Stop-loss</div><div class="v">${a.stop_loss || '—'}</div></div>
+        <div><div class="k">Huvudkatalysator</div><div class="v">${a.main_catalyst || '—'}</div></div>
+        <div><div class="k">Huvudrisk</div><div class="v">${a.main_risk || '—'}</div></div>
+      </div>
+      <div class="analysis-section"><h5>Fundamental Analysis</h5><p>${a.fundamental_analysis || ''}</p></div>
+      <div class="analysis-section"><h5>Bull Case</h5><p>${a.bull_case || ''}</p></div>
+      <div class="analysis-section"><h5>Bear Case</h5><p>${a.bear_case || ''}</p></div>
+      <div class="analysis-section"><h5>Debatt-anteckningar (Fact Checker)</h5><p>${a.debate_notes || ''}</p></div>
+      <div class="caveat-box">${a.caveats || ''}</div>
+    </div>
+  `;
+}
+
+function fmtCap(n){
+  if(!n) return '—';
+  if(n >= 1e12) return (n/1e12).toFixed(2)+'T';
+  if(n >= 1e9) return (n/1e9).toFixed(2)+'B';
+  if(n >= 1e6) return (n/1e6).toFixed(2)+'M';
+  return n.toFixed(0);
+}
+
+// ===== Watchlist (sparas lokalt av server.py i watchlist.json) =====
+let watchlistItems = [];
+
+async function loadWatchlist(){
+  try{
+    const res = await fetch('/api/watchlist');
+    const d = await res.json();
+    watchlistItems = d.items || [];
+    renderWatchlistTable();
+    refreshWatchlist();
+  }catch(e){
+    document.getElementById('wlBody').innerHTML = `<tr><td colspan="4" style="color:var(--short);">Kunde inte nå lokala servern.</td></tr>`;
+  }
+}
+
+function renderWatchlistTable(){
+  const body = document.getElementById('wlBody');
+  if(!body) return;
+  if(!watchlistItems.length){
+    body.innerHTML = `<tr><td colspan="4" style="color:var(--text-faint);">Din bevakningslista är tom.</td></tr>`;
+    return;
+  }
+  body.innerHTML = watchlistItems.map(i => `
+    <tr data-wl-id="${i.id}">
+      <td class="name-cell">${i.ticker}</td>
+      <td class="wl-price">—</td>
+      <td class="wl-change">—</td>
+      <td><span class="wl-remove" data-id="${i.id}" style="color:var(--text-faint);cursor:pointer;font-size:11px;">Ta bort</span></td>
+    </tr>
+  `).join('');
+
+  body.querySelectorAll('.wl-remove').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      await fetch('/api/watchlist/remove', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ id: Number(el.dataset.id) })
+      });
+      loadWatchlist();
+    });
+  });
+}
+
+async function refreshWatchlist(){
+  if(!watchlistItems.length) return;
+  for(const i of watchlistItems){
+    const q = await fetchQuote(i.ticker);
+    const row = document.querySelector(`tr[data-wl-id="${i.id}"]`);
+    if(!row) continue;
+    const priceCell = row.querySelector('.wl-price');
+    const changeCell = row.querySelector('.wl-change');
+    const currency = i.ticker.endsWith('.ST') ? ' kr' : '$';
+
+    if(q && !q.error){
+      priceCell.textContent = i.ticker.endsWith('.ST') ? `${q.price.toFixed(2)}${currency}` : `${currency}${q.price.toFixed(2)}`;
+      changeCell.innerHTML = `<span class="${q.changePct>=0?'pl-pos':'pl-neg'}">${q.changePct>=0?'+':''}${q.changePct.toFixed(1)}%</span>`;
+    }else{
+      priceCell.innerHTML = `<span style="color:var(--short)">${q && q.error ? q.error : 'ingen data'}</span>`;
+      changeCell.textContent = '—';
+    }
+  }
+  const statusEl = document.getElementById('wlStatus');
+  if(statusEl) statusEl.textContent = `Uppdaterad ${new Date().toLocaleTimeString('sv-SE')}`;
+}
+
+function setupWatchlistUI(){
+  setupAutocomplete('wlTicker', 'wlAutocompleteList');
+
+  document.getElementById('wlAddBtn').addEventListener('click', async ()=>{
+    const ticker = document.getElementById('wlTicker').value.trim().toUpperCase();
+    if(!ticker){ return; }
+    const res = await fetch('/api/watchlist/add', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ ticker })
+    });
+    const d = await res.json();
+    if(d.error){ alert('Kunde inte lägga till: ' + d.error); return; }
+    document.getElementById('wlTicker').value = '';
+    loadWatchlist();
+  });
+}
+
+function setupPortfolioUI(){
+  setupAutocomplete('pfTicker', 'pfAutocompleteList');
+
+  let pfMode = 'per_share';
+  const perShareBtn = document.getElementById('pfModePerShare');
+  const totalBtn = document.getElementById('pfModeTotal');
+  const priceLabel = document.getElementById('pfPriceLabel');
+  const priceInput = document.getElementById('pfPrice');
+
+  perShareBtn.addEventListener('click', ()=>{
+    pfMode = 'per_share';
+    perShareBtn.classList.add('sel'); totalBtn.classList.remove('sel');
+    priceLabel.textContent = 'Inköpskurs (per aktie)';
+    priceInput.placeholder = '118.40';
+  });
+  totalBtn.addEventListener('click', ()=>{
+    pfMode = 'total';
+    totalBtn.classList.add('sel'); perShareBtn.classList.remove('sel');
+    priceLabel.textContent = 'Totalt investerat belopp';
+    priceInput.placeholder = '11840.00';
+  });
+
+  document.getElementById('pfAddBtn').addEventListener('click', async ()=>{
+    const ticker = document.getElementById('pfTicker').value.trim().toUpperCase();
+    const quantity = parseFloat(document.getElementById('pfQty').value);
+    const priceValue = parseFloat(priceInput.value);
+    if(!ticker || !quantity || !priceValue){
+      alert('Fyll i ticker, antal och pris/belopp.');
+      return;
+    }
+    // Om användaren angett totalt investerat belopp (flera köptillfällen),
+    // räknas snittkursen ut här: avgPrice = totalt belopp / antal.
+    const avgPrice = pfMode === 'total' ? (priceValue / quantity) : priceValue;
+
+    const res = await fetch('/api/portfolio/add', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ ticker, quantity, avgPrice })
+    });
+    const d = await res.json();
+    if(d.error){ alert('Kunde inte lägga till: ' + d.error); return; }
+    document.getElementById('pfTicker').value = '';
+    document.getElementById('pfQty').value = '';
+    priceInput.value = '';
+    loadPortfolio();
+  });
+}
+
+function setupLiveDataUI(){
+  const chip = document.getElementById('liveChip');
+  const pop = document.getElementById('livePopover');
+  const input = document.getElementById('apiKeyInput');
+  const saveBtn = document.getElementById('saveKeyBtn');
+  const cancelBtn = document.getElementById('cancelKeyBtn');
+
+  chip.addEventListener('click', ()=> pop.classList.toggle('open'));
+  cancelBtn.addEventListener('click', ()=> pop.classList.remove('open'));
+
+  saveBtn.addEventListener('click', async ()=>{
+    const key = input.value.trim();
+    if(!key) return;
+    try{
+      const res = await fetch('/api/save-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key })
+      });
+      const d = await res.json();
+      if(d.error){
+        alert('Kunde inte spara nyckeln: ' + d.error);
+        return;
+      }
+    }catch(e){
+      alert('Kunde inte nå den lokala servern. Kör du server.py?');
+      return;
+    }
+    activateLiveMode();
+    pop.classList.remove('open');
+  });
+
+  // Kolla vid sidladdning om en nyckel redan är sparad på servern
+  checkExistingKey();
+}
+
+async function checkExistingKey(){
+  try{
+    const res = await fetch('/api/status');
+    if(res.ok) activateLiveMode(); // servern kör -> aktivera live (SE fungerar utan nyckel, US kräver den separat)
+  }catch(e){
+    // Servern svarar inte (t.ex. om filen öppnades utan att server.py körs) - lämna avstängt.
+  }
+}
+
+function activateLiveMode(){
+  const chip = document.getElementById('liveChip');
+  chip.classList.add('live-on');
+  chip.innerHTML = '🟢 Live-data: <b>På</b>';
+  refreshLiveData();
+  if(liveTimer) clearInterval(liveTimer);
+  liveTimer = setInterval(refreshLiveData, 30000); // uppdatera var 30:e sekund
+}
+
+// ===== AI-analys nyckelhantering (Claude via lokal server) =====
+function setupAiUI(){
+  const chip = document.getElementById('aiChip');
+  const pop = document.getElementById('aiPopover');
+  const input = document.getElementById('aiKeyInput');
+  const saveBtn = document.getElementById('saveAiKeyBtn');
+  const cancelBtn = document.getElementById('cancelAiKeyBtn');
+
+  chip.addEventListener('click', ()=> pop.classList.toggle('open'));
+  cancelBtn.addEventListener('click', ()=> pop.classList.remove('open'));
+
+  saveBtn.addEventListener('click', async ()=>{
+    const key = input.value.trim();
+    if(!key) return;
+    try{
+      const res = await fetch('/api/save-key', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ type:'anthropic', key })
+      });
+      const d = await res.json();
+      if(d.error){ alert('Kunde inte spara nyckeln: ' + d.error); return; }
+      chip.classList.add('live-on');
+      chip.innerHTML = '🟢 AI-analys: <b>På</b>';
+      pop.classList.remove('open');
+    }catch(e){
+      alert('Kunde inte nå den lokala servern. Kör du server.py?');
+    }
+  });
+
+  fetch('/api/status').then(r=>r.json()).then(d=>{
+    if(d.hasAnthropicKey){
+      chip.classList.add('live-on');
+      chip.innerHTML = '🟢 AI-analys: <b>På</b>';
+    }
+  }).catch(()=>{});
+}
+
+function badgeClass(v){
+  const x = (v||'').toUpperCase();
+  if(x==='LONG') return 'long';
+  if(x==='SHORT') return 'short';
+  return 'hold';
+}
+
+// ===== Stock search + autocomplete =====
+function fetchWithTimeout(url, opts={}, ms=12000){
+  const ctrl = new AbortController();
+  const t = setTimeout(()=>ctrl.abort(), ms);
+  return fetch(url, {...opts, signal: ctrl.signal}).finally(()=>clearTimeout(t));
+}
+
+let currentSymbol = null;
+let chartInstance = null;
+let candleSeries = null;
+let searchDebounce = null;
+
+const RANGES = [
+  {label:'1D', range:'1d'}, {label:'5D', range:'5d'}, {label:'1M', range:'1mo'},
+  {label:'6M', range:'6mo'}, {label:'1Å', range:'1y'}, {label:'5Å', range:'5y'}, {label:'Max', range:'max'},
+];
+const INTERVALS = [
+  {label:'1min', value:'1m', maxRangeDays:7},
+  {label:'5min', value:'5m', maxRangeDays:60},
+  {label:'15min', value:'15m', maxRangeDays:60},
+  {label:'1h', value:'60m', maxRangeDays:730},
+  {label:'1D', value:'1d', maxRangeDays:100000},
+  {label:'1V', value:'1wk', maxRangeDays:100000},
+  {label:'1Mån', value:'1mo', maxRangeDays:100000},
+];
+const RANGE_DAYS = {'1d':1,'5d':5,'1mo':30,'6mo':182,'1y':365,'5y':1825,'max':20000};
+let currentRangeIdx = 3; // default 6M
+let currentIntervalIdx = 4; // default 1D
+
+function setupSearchUI(){
+  const input = document.getElementById('searchInput');
+  const lookupBtn = document.getElementById('lookupBtn');
+
+  setupAutocomplete('searchInput', 'autocompleteList', symbol => loadStock(symbol));
+
+  input.addEventListener('keydown', e=>{
+    if(e.key === 'Enter'){
+      document.getElementById('autocompleteList').classList.remove('open');
+      loadStock(input.value.trim());
+    }
+  });
+
+  lookupBtn.addEventListener('click', ()=>{
+    document.getElementById('autocompleteList').classList.remove('open');
+    loadStock(input.value.trim());
+  });
+}
+
+function setupAutocomplete(inputId, listId, onSelect){
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+  let debounce;
+
+  input.addEventListener('input', ()=>{
+    clearTimeout(debounce);
+    const q = input.value.trim();
+    if(q.length < 2){ list.classList.remove('open'); return; }
+    debounce = setTimeout(()=> doAutocomplete(q, list, input, onSelect), 300);
+  });
+
+  document.addEventListener('click', e=>{
+    if(!e.target.closest('#'+inputId) && !e.target.closest('#'+listId)) list.classList.remove('open');
+  });
+}
+
+async function doAutocomplete(q, list, input, onSelect){
+  try{
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+    const d = await res.json();
+    const items = (d.matches || []).slice(0, 8);
+    if(!items.length){ list.classList.remove('open'); return; }
+    list.innerHTML = items.map(it => `
+      <div class="autocomplete-item" data-symbol="${it.symbol}">
+        <span class="sym">${it.symbol}</span>
+        <span class="nm">${it.name || ''}</span>
+        <span class="ex">${it.exchange || ''}</span>
+      </div>`).join('');
+    list.classList.add('open');
+    list.querySelectorAll('.autocomplete-item').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        input.value = el.dataset.symbol;
+        list.classList.remove('open');
+        if(onSelect) onSelect(el.dataset.symbol);
+      });
+    });
+  }catch(e){ list.classList.remove('open'); }
+}
+
+async function loadStock(symbolRaw){
+  const symbol = symbolRaw.trim().toUpperCase();
+  if(!symbol) return;
+  currentSymbol = symbol;
+  const view = document.getElementById('stockView');
+  view.innerHTML = `<div class="loading-dots" style="margin-top:20px;">Hämtar data för ${symbol}…</div>`;
+
+  const [statsRes, quote] = await Promise.all([
+    fetchWithTimeout(`/api/stats?symbol=${encodeURIComponent(symbol)}`).then(r=>r.json()).catch(()=>({error:'timeout eller fel'})),
+    fetchQuote(symbol)
+  ]);
+
+  if(statsRes.error && (!quote || quote.error)){
+    view.innerHTML = `<div class="error-box">Hittade ingen data för "${symbol}". Kontrollera stavning/ticker (t.ex. AAPL eller EVO.ST).</div>`;
+    return;
+  }
+
+  const priceOk = quote && !quote.error;
+  const changeCls = priceOk && quote.changePct >= 0 ? 'chg-up' : 'chg-down';
+  const changeSign = priceOk && quote.changePct >= 0 ? '+' : '';
+  const currency = statsRes.currency || (symbol.endsWith('.ST') ? 'kr' : '$');
+
+  view.innerHTML = `
+    <div class="stock-header">
+      <span class="sym">${symbol}</span>
+      <span class="nm">${statsRes.longName || statsRes.name || ''}${statsRes.exchange ? ' · ' + statsRes.exchange : ''}</span>
+    </div>
+    <div class="stock-price-row">
+      <span class="stock-price">${priceOk ? (symbol.endsWith('.ST') ? quote.price.toFixed(2)+' kr' : '$'+quote.price.toFixed(2)) : 'n/a'}</span>
+      ${priceOk ? `<span class="stock-change ${changeCls}">${changeSign}${quote.change.toFixed(2)} (${changeSign}${quote.changePct.toFixed(2)}%)</span>` : ''}
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box"><div class="k">P/E (TTM)</div><div class="v">${statsRes.trailingPE ?? 'data saknas'}</div></div>
+      <div class="stat-box"><div class="k">Forward P/E</div><div class="v">${statsRes.forwardPE ?? 'data saknas'}</div></div>
+      <div class="stat-box"><div class="k">Market Cap</div><div class="v">${statsRes.marketCapFmt ?? 'data saknas'}</div></div>
+      <div class="stat-box"><div class="k">52v Högsta</div><div class="v">${statsRes.fiftyTwoWeekHigh ?? '—'}</div></div>
+      <div class="stat-box"><div class="k">52v Lägsta</div><div class="v">${statsRes.fiftyTwoWeekLow ?? '—'}</div></div>
+      <div class="stat-box"><div class="k">Volym</div><div class="v">${statsRes.volumeFmt ?? '—'}</div></div>
+      <div class="stat-box"><div class="k">Div. yield</div><div class="v">${statsRes.dividendYieldFmt ?? '—'}</div></div>
+      <div class="stat-box"><div class="k">Beta</div><div class="v">${statsRes.beta ?? '—'}</div></div>
+    </div>
+
+    <div class="range-btns" id="rangeBtns"></div>
+    <div class="range-btns" id="intervalBtns" style="margin-bottom:14px;"></div>
+    <div class="chart-container"><div id="chartEl"></div></div>
+
+    <div class="btn-small primary" id="runAiFromStock" style="display:inline-block;padding:9px 18px;">Kör AI-analys på ${symbol}</div>
+    <div id="analyzeResult"></div>
+  `;
+
+  document.getElementById('rangeBtns').innerHTML = RANGES.map((r,i)=>
+    `<div class="range-btn ${i===currentRangeIdx?'sel':''}" data-idx="${i}">${r.label}</div>`
+  ).join('');
+  document.querySelectorAll('#rangeBtns .range-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('#rangeBtns .range-btn').forEach(b=>b.classList.remove('sel'));
+      btn.classList.add('sel');
+      currentRangeIdx = Number(btn.dataset.idx);
+      // Klampa candle-storlek om den inte längre är kompatibel med det nya intervallet
+      const days = RANGE_DAYS[RANGES[currentRangeIdx].range];
+      if(INTERVALS[currentIntervalIdx].maxRangeDays < days){
+        currentIntervalIdx = INTERVALS.findIndex(iv => iv.maxRangeDays >= days);
+        renderIntervalButtons();
+      }
+      loadHistory(symbol);
+    });
+  });
+
+  renderIntervalButtons();
+  loadHistory(symbol);
+
+  function renderIntervalButtons(){
+    document.getElementById('intervalBtns').innerHTML = INTERVALS.map((iv,i)=>
+      `<div class="range-btn ${i===currentIntervalIdx?'sel':''}" data-idx="${i}">${iv.label}</div>`
+    ).join('');
+    document.querySelectorAll('#intervalBtns .range-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        document.querySelectorAll('#intervalBtns .range-btn').forEach(b=>b.classList.remove('sel'));
+        btn.classList.add('sel');
+        currentIntervalIdx = Number(btn.dataset.idx);
+        // Klampa tidsperiod om den är för lång för valt candle-intervall
+        const days = RANGE_DAYS[RANGES[currentRangeIdx].range];
+        if(INTERVALS[currentIntervalIdx].maxRangeDays < days){
+          currentRangeIdx = [...RANGES].reverse().findIndex(r => RANGE_DAYS[r.range] <= INTERVALS[currentIntervalIdx].maxRangeDays);
+          currentRangeIdx = RANGES.length - 1 - currentRangeIdx;
+          document.getElementById('rangeBtns').querySelectorAll('.range-btn').forEach((b,i)=>b.classList.toggle('sel', i===currentRangeIdx));
+        }
+        loadHistory(symbol);
+      });
+    });
+  }
+
+  document.getElementById('runAiFromStock').addEventListener('click', ()=> runAnalysis(symbol));
+
+  initChart();
+}
+
+function initChart(){
+  const el = document.getElementById('chartEl');
+  chartInstance = LightweightCharts.createChart(el, {
+    layout: { background: { color: 'transparent' }, textColor: '#8791A6', fontFamily: 'IBM Plex Mono, monospace', fontSize: 11 },
+    grid: { vertLines: { color: '#1C212D' }, horzLines: { color: '#1C212D' } },
+    rightPriceScale: { borderColor: '#242A38' },
+    timeScale: { borderColor: '#242A38', fixLeftEdge: true, fixRightEdge: true },
+    crosshair: { mode: 0 },
+    autoSize: true,
+    handleScroll: { vertTouchDrag: false },
+  });
+  candleSeries = chartInstance.addCandlestickSeries({
+    upColor: '#2FBF8F', downColor: '#E15554',
+    borderUpColor: '#2FBF8F', borderDownColor: '#E15554',
+    wickUpColor: '#2FBF8F', wickDownColor: '#E15554',
+  });
+}
+
+async function loadHistory(symbol){
+  if(!candleSeries) return;
+  const range = RANGES[currentRangeIdx].range;
+  const interval = INTERVALS[currentIntervalIdx].value;
+  try{
+    const res = await fetchWithTimeout(`/api/history?symbol=${encodeURIComponent(symbol)}&range=${range}&interval=${interval}`);
+    const d = await res.json();
+    if(d.error || !d.candles || !d.candles.length){
+      candleSeries.setData([]);
+      return;
+    }
+    candleSeries.setData(d.candles);
+    chartInstance.timeScale().fitContent();
+  }catch(e){
+    candleSeries.setData([]);
+  }
+}
+
+async function runAnalysis(tickerArg){
+  const ticker = (tickerArg || currentSymbol || '').toUpperCase();
+  const resultEl = document.getElementById('analyzeResult');
+  if(!ticker || !resultEl) return;
+
+  resultEl.innerHTML = `<div class="card analysis-card"><div class="loading-dots">Kör 5-agents AI-debatt (Fundamental → Bull → Bear → Fact Checker → Domare) — kan ta 60-90 sekunder…</div></div>`;
+
+  try{
+    const res = await fetch('/api/analyze', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ ticker })
+    });
+    const d = await res.json();
+
+    if(d.error){
+      resultEl.innerHTML = `<div class="error-box">Kunde inte slutföra analysen: ${d.error}</div>`;
+      return;
+    }
+
+    const a = d.analysis;
+    const f = d.facts;
+    const q = d.quote;
+    const priceTxt = (q && !q.error) ? `$${q.c.toFixed(2)} (${q.dp>=0?'+':''}${q.dp.toFixed(1)}%)` : 'ingen livekurs';
+
+    resultEl.innerHTML = `
+      <div class="card analysis-card">
+        <div class="analysis-head">
+          <span class="analysis-ticker">${f.ticker}</span>
+          <span style="color:var(--text-muted);font-size:12px;flex:1;">${f.entity_name || ''}</span>
+          <span class="badge ${badgeClass(a.verdict)}">${(a.verdict||'?').toUpperCase()}</span>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">Live: ${priceTxt} &nbsp;·&nbsp; Confidence: ${a.confidence || '—'}</div>
+
+        <div class="analysis-section">
+          <h5>Kortfattat</h5>
+          <p>${a.summary || ''}</p>
+        </div>
+
+        <div class="analysis-meta-grid">
+          <div><div class="k">Tidsram</div><div class="v">${a.time_horizon || '—'}</div></div>
+          <div><div class="k">Stop-loss</div><div class="v">${a.stop_loss || '—'}</div></div>
+          <div><div class="k">Huvudkatalysator</div><div class="v">${a.main_catalyst || '—'}</div></div>
+          <div><div class="k">Huvudrisk</div><div class="v">${a.main_risk || '—'}</div></div>
+        </div>
+
+        <div class="analysis-section">
+          <h5>Fundamental Analysis</h5>
+          <p>${a.fundamental_analysis || ''}</p>
+        </div>
+        <div class="analysis-section">
+          <h5>Bull Case</h5>
+          <p>${a.bull_case || ''}</p>
+        </div>
+        <div class="analysis-section">
+          <h5>Bear Case</h5>
+          <p>${a.bear_case || ''}</p>
+        </div>
+        <div class="analysis-section">
+          <h5>What Would Change My Mind</h5>
+          <p>${a.what_would_change_my_mind || ''}</p>
+        </div>
+        <div class="analysis-section">
+          <h5>Debatt-anteckningar (Fact Checker)</h5>
+          <p>${a.debate_notes || ''}</p>
+        </div>
+
+        <div class="caveat-box">
+          ${a.caveats || ''}<br>
+          Källa (fundamenta): SEC EDGAR, ${f.revenue && f.revenue.source ? `Form ${f.revenue.source.form}, filed ${f.revenue.source.filed}, accession ${f.revenue.source.accession}` : 'okänd'}.
+        </div>
+      </div>
+    `;
+  }catch(e){
+    resultEl.innerHTML = `<div class="error-box">Nätverksfel mot lokala servern: ${e.message}</div>`;
+  }
+}
+
+function buildCalls(){
+  document.getElementById('homeCalls').innerHTML = CALLS.map(callCardHTML).join('');
+  document.getElementById('allCalls').innerHTML = CALLS.map(callCardHTML).join('');
+  document.querySelectorAll('.call-card').forEach(card=>{
+    card.addEventListener('click', ()=> card.classList.toggle('open'));
+  });
+}
+
+function buildTicker(){
+  const fmt = c => {
+    const chg = (Math.random()*4-1).toFixed(1);
+    const cls = chg >= 0 ? 'chg-up' : 'chg-down';
+    const sign = chg >= 0 ? '+' : '';
+    return `<div class="ticker-item">
+      <span class="tk">${c.ticker}</span>
+      <span class="verdict v-${c.verdict}">${c.verdict.toUpperCase()}</span>
+      <span class="${cls}">${sign}${chg}%</span>
+    </div>`;
+  };
+  const items = CALLS.map(fmt).join('');
+  document.getElementById('tickerTrack').innerHTML = items + items; // duplicate for seamless loop
+}
+
+buildSidebar();
+buildCalls();
+buildTicker();
+setupLiveDataUI();
+setupAiUI();
+setupSearchUI();
+setupPortfolioUI();
+setupDiscoverUI();
+setupWatchlistUI();
+loadPortfolio();
+loadWatchlist();
+
+// filter chip toggling (visual only for now — no logic wired yet)
+document.querySelectorAll('.filter-opts').forEach(group=>{
+  group.addEventListener('click', e=>{
+    const opt = e.target.closest('.opt');
+    if(!opt) return;
+    group.querySelectorAll('.opt').forEach(o=>o.classList.remove('sel'));
+    opt.classList.add('sel');
+  });
+});
+</script>
+</body>
+</html>
